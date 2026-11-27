@@ -52,6 +52,7 @@ class MiUnlocker:
 
         self.device: adbutils.AdbDevice | None = None
         self.original_timeout: str | None = None
+        self.original_stay_on: str | None = None
         self.shell_conn = None
 
         self._connect_device()
@@ -69,10 +70,20 @@ class MiUnlocker:
             if not self.original_timeout or "null" in self.original_timeout:
                 self.original_timeout = "60000"
 
+            self.original_stay_on = self.device.shell(
+                f"settings get global {ADB_STAY_ON_KEY}"
+            ).strip()
+
+            if not self.original_stay_on.isdigit():
+                self.original_stay_on = "0"
+
             self.device.shell(f"settings put global {ADB_STAY_ON_KEY} 3")
             self.device.shell("settings put system screen_off_timeout 2147483647")
 
-            print(f"[+] Screen set to stay on. Original timeout: {self.original_timeout} ms.")
+            print(
+                f"[+] Screen set to stay on. Original timeout: {self.original_timeout} ms, "
+                f"original {ADB_STAY_ON_KEY}: {self.original_stay_on}."
+            )
         except AdbError as e:
             print(f"[-] ADB error during screen setup: {e}")
             sys.exit(1)
@@ -177,8 +188,13 @@ class MiUnlocker:
         try:
             if self.original_timeout:
                 self.device.shell(f"settings put system screen_off_timeout {self.original_timeout}")
-                self.device.shell(f"settings put global {ADB_STAY_ON_KEY} 0")
                 print(f"[+] Restored screen_off_timeout to {self.original_timeout}.")
+
+            if self.original_stay_on is not None:
+                self.device.shell(
+                    f"settings put global {ADB_STAY_ON_KEY} {self.original_stay_on}"
+                )
+                print(f"[+] Restored {ADB_STAY_ON_KEY} to {self.original_stay_on}.")
 
             self.device.shell(f"rm -f {DEVICE_XML_PATH}")
             print("[+] Removed the temporary file from the device.")
